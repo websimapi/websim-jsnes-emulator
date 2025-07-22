@@ -127,7 +127,11 @@ function handleKey(e, isDown) {
     if (KEYMAP.hasOwnProperty(e.keyCode)) {
         const {p, b} = KEYMAP[e.keyCode];
         if (nes) {
-            nes.buttonEvent(p, b, isDown);
+            if (isDown) {
+                nes.buttonDown(p, b);
+            } else {
+                nes.buttonUp(p, b);
+            }
         }
         e.preventDefault();
     }
