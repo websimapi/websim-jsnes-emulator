@@ -47,7 +47,7 @@ const AI_BUTTON_MAP = {
 
 const MAX_HISTORY_ITEMS = 10;
 
-function addHistoryEntry(imageUrl, observation, thought, actions, progress) {
+function addHistoryEntry(imageUrl, gameState, observation, thought, actions, progress) {
     const historyItem = document.createElement('div');
     historyItem.className = 'history-item';
 
@@ -55,8 +55,40 @@ function addHistoryEntry(imageUrl, observation, thought, actions, progress) {
     img.src = imageUrl;
     historyItem.appendChild(img);
 
+    const gameStateHeader = document.createElement('h4');
+    gameStateHeader.textContent = 'Game State Analysis';
+    historyItem.appendChild(gameStateHeader);
+
+    const gameStateContainer = document.createElement('div');
+    gameStateContainer.className = 'history-gamestate';
+    const gameStateGrid = document.createElement('div');
+    gameStateGrid.className = 'history-gamestate-grid';
+
+    if (gameState && typeof gameState === 'object') {
+        let hasState = false;
+        for (const [key, value] of Object.entries(gameState)) {
+            if (value !== null && value !== undefined && value !== '') {
+                hasState = true;
+                const stateItem = document.createElement('div');
+                const keySpan = document.createElement('span');
+                keySpan.textContent = key;
+                const valueText = document.createTextNode(value);
+                stateItem.appendChild(keySpan);
+                stateItem.appendChild(valueText);
+                gameStateGrid.appendChild(stateItem);
+            }
+        }
+        if (!hasState) {
+            gameStateGrid.textContent = "No specific game state data detected in this frame.";
+        }
+    } else {
+        gameStateGrid.textContent = "Game state data was not available.";
+    }
+    gameStateContainer.appendChild(gameStateGrid);
+    historyItem.appendChild(gameStateContainer);
+
     const observationHeader = document.createElement('h4');
-    observationHeader.textContent = `Observation (Progress: ${progress}/10)`;
+    observationHeader.textContent = `Observation (Progress Score: ${progress}/10)`;
     historyItem.appendChild(observationHeader);
 
     const observationText = document.createElement('p');
@@ -140,16 +172,17 @@ async function aiPerceptionAndAction() {
     const imageDataUrl = canvas.toDataURL('image/jpeg');
     const manifestText = aiManifest.value;
 
-    const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames and decide on actions to progress.
+    const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames, build a long-term strategy, and decide on actions to progress.
 
 **Analysis & Action Workflow:**
-1.  **Observe:** Describe the current game frame. Identify the game state (title screen, menu, gameplay, etc.).
-2.  **Think:** Formulate a plan. Reference your action history. Did previous actions lead to progress? If you are stuck, change your strategy. Don't repeat actions with low progress scores.
-3.  **Act:** Define a sequence of actions. You can press multiple buttons at once for complex moves.
-4.  **Evaluate:** After analyzing the new frame, assign a 'progress' score (1-10) to your *previous* action. 1 means no progress or got stuck; 10 means significant progress (e.g., passed a level, beat a boss). This score is crucial for learning.
+1.  **Analyze Game State:** Scrutinize the frame for key UI elements. Extract structured data like lives, score, level/world, time, etc. Populate the \`gameState\` object. This is critical for strategic decisions.
+2.  **Observe:** Briefly describe the current game situation (e.g., "Mario is facing a Goomba").
+3.  **Think:** Formulate a plan. CRUCIALLY, compare the current \`gameState\` to the state from previous frames (in your history). Did your last action lead to progress (score up, level change) or a setback (lives down)? Use this to build effective strategies and avoid repeating mistakes. If stuck, change your strategy.
+4.  **Evaluate:** Assign a 'progress' score (1-10) to your *previous* action based on the change in game state. 1 means a setback (lost a life); 5 means no change; 10 means significant progress (passed a level). This score is crucial for learning.
+5.  **Act:** Define a sequence of actions. You can press multiple buttons at once for complex moves.
 
 **Action Format:**
-Your actions must be an array of objects. Each object can contain multiple keys to be pressed simultaneously.
+Your actions must be an array of objects.
 -   \`keys\`: An array of strings (e.g., ["RIGHT", "A"] for a running jump).
 -   \`duration\`: How long to hold the keys (in milliseconds). 100ms is a quick tap, 500ms is a hold.
 -   \`thought\`: A brief justification for this specific action.
@@ -159,8 +192,18 @@ ${manifestText ? `The user has provided the following manifest/information to he
 
 Respond ONLY with a JSON object following this schema, with no other text:
 {
-  "observation": "A brief description of what is happening in the frame and the current game state.",
-  "thought": "Your overall reasoning for the next set of actions, considering past progress.",
+  "gameState": {
+    "level": "string | null",
+    "world": "string | null",
+    "lives": "number | null",
+    "score": "number | null",
+    "time": "number | null",
+    "coins": "number | null",
+    "health": "number | null",
+    "status": "string | null"
+  },
+  "observation": "A brief description of the character, enemies, and immediate environment.",
+  "thought": "Your reasoning for the next set of actions, comparing current and past 'gameState' to build a strategy.",
   "progress": 1,
   "actions": [
     { "keys": ["string"], "duration": 100, "thought": "string" }
@@ -198,7 +241,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
         const result = JSON.parse(responseText);
         
         // Add to history log on the right panel
-        addHistoryEntry(imageDataUrl, result.observation, result.thought, result.actions, result.progress);
+        addHistoryEntry(imageDataUrl, result.gameState, result.observation, result.thought, result.actions, result.progress);
 
         // Add new messages to history for context
         aiConversationHistory.push(userMessage);

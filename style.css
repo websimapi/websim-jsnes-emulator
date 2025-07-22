@@ -283,6 +283,34 @@ input:checked + .slider:before {
     font-size: 0.9em;
 }
 
+.history-gamestate {
+    background: #21252b;
+    border-radius: 4px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.history-gamestate-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 8px;
+    font-size: 0.85em;
+}
+
+.history-gamestate-grid div {
+    background-color: #353a44;
+    padding: 5px;
+    border-radius: 3px;
+}
+
+.history-gamestate-grid span {
+    font-weight: bold;
+    color: #e5c07b;
+    display: block;
+    font-size: 0.9em;
+    text-transform: capitalize;
+}
+
 #ai-manifest-container {
     margin-top: 20px;
     text-align: left;
