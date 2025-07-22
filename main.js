@@ -16,6 +16,7 @@ const statusDiv = document.getElementById('status');
 const aiModeToggle = document.getElementById('ai-mode-toggle');
 const aiStatusContainer = document.getElementById('ai-status');
 const aiOutput = document.getElementById('ai-output');
+const aiHistoryLog = document.getElementById('ai-history-log');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -39,6 +40,40 @@ const AI_BUTTON_MAP = {
     'SELECT': jsnes.Controller.BUTTON_SELECT
 };
 
+const MAX_HISTORY_ITEMS = 10;
+
+function addHistoryEntry(imageUrl, observation, thought) {
+    const historyItem = document.createElement('div');
+    historyItem.className = 'history-item';
+
+    const img = document.createElement('img');
+    img.src = imageUrl;
+    historyItem.appendChild(img);
+
+    const observationHeader = document.createElement('h4');
+    observationHeader.textContent = 'Observation';
+    historyItem.appendChild(observationHeader);
+
+    const observationText = document.createElement('p');
+    observationText.textContent = observation;
+    historyItem.appendChild(observationText);
+
+    const thoughtHeader = document.createElement('h4');
+    thoughtHeader.textContent = 'Thought';
+    historyItem.appendChild(thoughtHeader);
+
+    const thoughtText = document.createElement('p');
+    thoughtText.textContent = thought;
+    historyItem.appendChild(thoughtText);
+
+    aiHistoryLog.prepend(historyItem);
+
+    // Limit the number of history items
+    while (aiHistoryLog.children.length > MAX_HISTORY_ITEMS) {
+        aiHistoryLog.removeChild(aiHistoryLog.lastChild);
+    }
+}
+
 function updateAiStatus(text, isJson = false) {
     if (isJson) {
         try {
@@ -58,7 +93,7 @@ async function executeAiActions(actions) {
     for (const action of actions) {
         const button = AI_BUTTON_MAP[action.key];
         if (typeof button !== 'undefined') {
-            updateAiStatus(`Executing: Press ${action.key} for ${action.duration}ms`);
+            updateAiStatus(`Executing: Press ${action.key} for ${action.duration}ms. Thought: ${action.thought || ''}`);
             nes.buttonDown(1, button);
             await new Promise(resolve => setTimeout(resolve, action.duration));
             nes.buttonUp(1, button);
@@ -120,6 +155,9 @@ Respond ONLY with a JSON object following this schema, with no other text:
         updateAiStatus(responseText, true);
         const result = JSON.parse(responseText);
         
+        // Add to history log on the right panel
+        addHistoryEntry(imageDataUrl, result.observation, result.thought);
+
         // Add new messages to history for context
         aiConversationHistory.push(userMessage);
         aiConversationHistory.push(completion);
@@ -151,6 +189,7 @@ aiModeToggle.addEventListener('change', (e) => {
         }
         updateAiStatus('AI Mode Activated. Starting perception loop...');
         aiConversationHistory = []; // Reset history
+        aiHistoryLog.innerHTML = ''; // Clear history panel
         aiPerceptionAndAction();
     } else {
         updateAiStatus('AI Mode Deactivated.');

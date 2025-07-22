@@ -8,43 +8,52 @@
     <script src="/jsnes.min.js"></script>
 </head>
 <body>
-    <div id="emulator">
-        <h1>JSNES - NES Emulator</h1>
-        <div id="screen-container">
-            <canvas id="screen" width="256" height="240"></canvas>
-            <div id="rom-loader">
-                <p>Select an NES ROM file (.nes)</p>
-                <input type="file" id="rom-file" accept=".nes">
+    <div id="main-container">
+        <div id="emulator">
+            <h1>JSNES - NES Emulator</h1>
+            <div id="screen-container">
+                <canvas id="screen" width="256" height="240"></canvas>
+                <div id="rom-loader">
+                    <p>Select an NES ROM file (.nes)</p>
+                    <input type="file" id="rom-file" accept=".nes">
+                </div>
             </div>
-        </div>
-        <div id="controls">
-            <h2>Controls</h2>
-            <div class="controls-grid">
-                <div><span>A</span>: K</div>
-                <div><span>B</span>: J</div>
-                <div><span>Start</span>: Enter</div>
-                <div><span>Select</span>: Shift</div>
-                <div><span>D-Pad</span>: Arrow Keys or WASD</div>
+            <div id="controls">
+                <h2>Controls</h2>
+                <div class="controls-grid">
+                    <div><span>A</span>: K</div>
+                    <div><span>B</span>: J</div>
+                    <div><span>Start</span>: Enter</div>
+                    <div><span>Select</span>: Shift</div>
+                    <div><span>D-Pad</span>: Arrow Keys or WASD</div>
+                </div>
+            </div>
+    
+            <div id="ai-controls">
+                <h2>AI Player</h2>
+                <div class="ai-toggle">
+                    <span>AI Mode</span>
+                    <label class="switch">
+                        <input type="checkbox" id="ai-mode-toggle">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+                <div id="ai-status" style="display: none;">
+                    <h3>AI Status</h3>
+                    <pre id="ai-output">AI is warming up...</pre>
+                </div>
+            </div>
+    
+            <div id="status">
+                <p>Please load a ROM to start.</p>
             </div>
         </div>
 
-        <div id="ai-controls">
-            <h2>AI Player</h2>
-            <div class="ai-toggle">
-                <span>AI Mode</span>
-                <label class="switch">
-                    <input type="checkbox" id="ai-mode-toggle">
-                    <span class="slider round"></span>
-                </label>
+        <div id="ai-history-log-container">
+            <h2>AI Thought History</h2>
+            <div id="ai-history-log">
+                <!-- History items will be added here by JS -->
             </div>
-            <div id="ai-status" style="display: none;">
-                <h3>AI Status</h3>
-                <pre id="ai-output">AI is warming up...</pre>
-            </div>
-        </div>
-
-        <div id="status">
-            <p>Please load a ROM to start.</p>
         </div>
     </div>
     <script type="module" src="main.js"></script>
