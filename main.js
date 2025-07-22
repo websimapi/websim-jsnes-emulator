@@ -18,9 +18,6 @@ const aiStatusContainer = document.getElementById('ai-status');
 const aiOutput = document.getElementById('ai-output');
 const aiHistoryLog = document.getElementById('ai-history-log');
 const aiManifest = document.getElementById('ai-manifest');
-const toast = document.getElementById('toast');
-const thinkingIndicator = document.getElementById('thinking-indicator');
-const historyPlaceholder = document.getElementById('history-placeholder');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -28,14 +25,6 @@ let framebuffer_u32 = new Uint32Array(imageData.data.buffer);
 
 let nes = null;
 let animationFrameId = null;
-
-function showToast(message, duration = 3000) {
-    toast.textContent = message;
-    toast.classList.remove('hidden');
-    setTimeout(() => {
-        toast.classList.add('hidden');
-    }, duration);
-}
 
 // --- AI Player ---
 let isAiModeActive = false;
@@ -54,11 +43,7 @@ const AI_BUTTON_MAP = {
 
 const MAX_HISTORY_ITEMS = 10;
 
-function addHistoryEntry(imageUrl, observation, thought, actions) {
-    if (historyPlaceholder) {
-        historyPlaceholder.style.display = 'none';
-    }
-
+function addHistoryEntry(imageUrl, observation, thought) {
     const historyItem = document.createElement('div');
     historyItem.className = 'history-item';
 
@@ -67,7 +52,7 @@ function addHistoryEntry(imageUrl, observation, thought, actions) {
     historyItem.appendChild(img);
 
     const observationHeader = document.createElement('h4');
-    observationHeader.innerHTML = '&#128064; Observation';
+    observationHeader.textContent = 'Observation';
     historyItem.appendChild(observationHeader);
 
     const observationText = document.createElement('p');
@@ -75,40 +60,22 @@ function addHistoryEntry(imageUrl, observation, thought, actions) {
     historyItem.appendChild(observationText);
 
     const thoughtHeader = document.createElement('h4');
-    thoughtHeader.innerHTML = '&#129504; Thought';
+    thoughtHeader.textContent = 'Thought';
     historyItem.appendChild(thoughtHeader);
 
     const thoughtText = document.createElement('p');
     thoughtText.textContent = thought;
     historyItem.appendChild(thoughtText);
 
-    const actionsHeader = document.createElement('h4');
-    actionsHeader.innerHTML = '&#127918; Actions';
-    historyItem.appendChild(actionsHeader);
-
-    const actionsList = document.createElement('ul');
-    actions.forEach(action => {
-        const li = document.createElement('li');
-        li.textContent = `Press ${action.key} for ${action.duration}ms`;
-        actionsList.appendChild(li);
-    });
-    historyItem.appendChild(actionsList);
-
     aiHistoryLog.prepend(historyItem);
 
     // Limit the number of history items
-    while (aiHistoryLog.children.length > MAX_HISTORY_ITEMS + 1) { // +1 for placeholder
+    while (aiHistoryLog.children.length > MAX_HISTORY_ITEMS) {
         aiHistoryLog.removeChild(aiHistoryLog.lastChild);
     }
 }
 
-function updateAiStatus(text, isJson = false, isThinking = false) {
-    if (isThinking) {
-        thinkingIndicator.classList.remove('hidden');
-    } else {
-        thinkingIndicator.classList.add('hidden');
-    }
-
+function updateAiStatus(text, isJson = false) {
     if (isJson) {
         try {
             const jsonObj = JSON.parse(text);
@@ -126,12 +93,10 @@ async function executeAiActions(actions) {
 
     for (const action of actions) {
         const button = AI_BUTTON_MAP[action.key];
-        const duration = Number(action.duration) || 100;
-
         if (typeof button !== 'undefined') {
-            updateAiStatus(`Executing: Press ${action.key} for ${duration}ms. Thought: ${action.thought || ''}`);
+            updateAiStatus(`Executing: Press ${action.key} for ${action.duration}ms. Thought: ${action.thought || ''}`);
             nes.buttonDown(1, button);
-            await new Promise(resolve => setTimeout(resolve, duration));
+            await new Promise(resolve => setTimeout(resolve, action.duration));
             nes.buttonUp(1, button);
         }
         // Give a small pause between actions
@@ -143,22 +108,30 @@ async function aiPerceptionAndAction() {
     if (!isAiModeActive || aiIsThinking || !nes) return;
 
     aiIsThinking = true;
-    updateAiStatus('AI is observing...', false, true);
+    updateAiStatus('AI is observing...');
 
     const imageDataUrl = canvas.toDataURL('image/jpeg');
     const manifestText = aiManifest.value;
 
     const systemPrompt = `You are an expert NES player AI. Your goal is to understand the game from a single frame and decide on the best sequence of actions to take to progress and "beat" the game.
-Analyze the provided image from the game.
-Based on the image and your memory of past actions, describe what you see, formulate a thought process, and then define a sequence of actions to take.
+Analyze the provided image from the game. Based on the image and your memory of past actions, describe what you see, formulate a thought process, and then define a sequence of actions.
+
+**Advanced Gaming Strategy:**
+- **Game State Recognition:** First, identify the current game state. Is it a title screen, a menu, a map, gameplay, a cutscene, or a "Game Over" screen? Your actions should be tailored to the state.
+- **Menu/Map Navigation:** If you detect a menu, map, or selection screen, your primary goal is to navigate it to start or resume gameplay. Use UP, DOWN, LEFT, RIGHT to navigate, and START or A to confirm a selection. If one doesn't work, try the other.
+- **Getting Unstuck:** If you find yourself in the same situation for several frames (e.g., stuck on a screen, not moving), you might be in a menu or paused. Try pressing START or SELECT to exit. Sometimes, a combination of actions is needed.
+- **Complex Actions:** Don't just press single buttons. Some situations require combos, like holding RIGHT while pressing A to run and jump. Your 'actions' array can include multiple button presses. However, keep actions short and targeted.
+- **Learning from History:** Review your conversation history. If your previous actions didn't lead to progress, analyze why and change your strategy. Don't repeat failing actions.
+
 The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
 ${manifestText ? `The user has provided the following manifest/information to help you:\n${manifestText}` : ''}
+
 Respond ONLY with a JSON object following this schema, with no other text:
 {
-  "observation": "A brief description of what is happening in the frame.",
-  "thought": "Your reasoning for the next actions based on the observation and past context. Be concise but clear.",
+  "observation": "A brief description of what is happening in the frame, including the likely game state (e.g., 'Title Screen', 'In-game Level', 'Map Screen').",
+  "thought": "Your reasoning for the next actions. Justify why you've chosen these actions based on the observation, game state, and your goal to progress.",
   "actions": [
-    { "key": "string (e.g., 'RIGHT', 'A')", "duration": "number (in milliseconds, keep it short, like 50-500ms)" }
+    { "key": "string (e.g., 'RIGHT', 'A')", "duration": "number (in milliseconds, e.g., 100 for a quick tap, 500 for a hold)" }
   ]
 }`;
 
@@ -179,7 +152,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
     aiConversationHistory = aiConversationHistory.slice(-4); 
     
     try {
-        updateAiStatus('AI is thinking...', false, true);
+        updateAiStatus('AI is thinking...');
         const completion = await websim.chat.completions.create({
             messages: [{
                 role: "system",
@@ -187,14 +160,13 @@ Respond ONLY with a JSON object following this schema, with no other text:
             }, ...aiConversationHistory, userMessage],
             json: true,
         });
-        updateAiStatus('AI has decided.', false, false);
+
         const responseText = completion.content;
-        
+        updateAiStatus(responseText, true);
         const result = JSON.parse(responseText);
-        updateAiStatus(JSON.stringify(result.actions, null, 2), false, false);
         
         // Add to history log on the right panel
-        addHistoryEntry(imageDataUrl, result.observation, result.thought, result.actions || []);
+        addHistoryEntry(imageDataUrl, result.observation, result.thought);
 
         // Add new messages to history for context
         aiConversationHistory.push(userMessage);
@@ -204,8 +176,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
 
     } catch (error) {
         console.error("AI Error:", error);
-        updateAiStatus(`An error occurred: ${error.message}`, false, false);
-        showToast(`AI Error: ${error.message}`);
+        updateAiStatus(`An error occurred: ${error.message}`);
     } finally {
         aiIsThinking = false;
         // Schedule next AI action after a delay
@@ -217,26 +188,21 @@ Respond ONLY with a JSON object following this schema, with no other text:
 
 aiModeToggle.addEventListener('change', (e) => {
     isAiModeActive = e.target.checked;
-    
+    aiStatusContainer.style.display = isAiModeActive ? 'block' : 'none';
     if (isAiModeActive) {
         if (!nes) {
             updateAiStatus("Please load a ROM before activating AI mode.");
-            showToast("Load a ROM before enabling AI Mode.");
             e.target.checked = false;
             isAiModeActive = false;
+            aiStatusContainer.style.display = 'none';
             return;
         }
-        showToast("AI Mode Activated!", 2000);
         updateAiStatus('AI Mode Activated. Starting perception loop...');
         aiConversationHistory = []; // Reset history
         aiHistoryLog.innerHTML = ''; // Clear history panel
-        aiHistoryLog.appendChild(historyPlaceholder);
-        historyPlaceholder.style.display = 'block';
-
         aiPerceptionAndAction();
     } else {
-        showToast("AI Mode Deactivated.", 2000);
-        updateAiStatus('AI Mode Deactivated.', false, false);
+        updateAiStatus('AI Mode Deactivated.');
     }
 });
 
@@ -343,13 +309,8 @@ function startEmulator(romData) {
     lastFrameTime = 0;
     accumulator = 0;
     animationFrameId = requestAnimationFrame(main_loop);
-    
-    if (isAiModeActive) {
-       showToast("ROM loaded. AI is restarting.", 2000);
-       aiModeToggle.checked = true; // Make sure it stays checked
-       aiPerceptionAndAction();
-    }
 }
+
 
 // --- Controls ---
 const KEYMAP = {
@@ -388,6 +349,7 @@ document.addEventListener('keyup', (e) => {
      if (!isAiModeActive) handleKey(e, false);
 });
 
+
 // --- ROM Loading ---
 romFile.addEventListener('change', (event) => {
     const file = event.target.files[0];
@@ -397,16 +359,9 @@ romFile.addEventListener('change', (event) => {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-        try {
-            startEmulator(e.target.result);
-        } catch (err) {
-            showToast(`Error loading ROM: ${err.message}. Please try another file.`, 5000);
-            statusDiv.textContent = 'Error loading ROM.';
-            console.error(err);
-        }
+        startEmulator(e.target.result);
     };
     reader.onerror = (e) => {
-        showToast('Error reading ROM file.', 5000);
         statusDiv.textContent = 'Error reading ROM file.';
         console.error('File reading error', e);
     };

@@ -6,18 +6,16 @@ body {
     justify-content: center;
     align-items: flex-start;
     min-height: 100vh;
-    margin: 20px;
-    padding: 0;
+    margin: 0;
+    padding: 20px;
     box-sizing: border-box;
 }
 
 #main-container {
     display: flex;
-    flex-wrap: wrap;
     gap: 20px;
     width: 100%;
-    max-width: 1300px;
-    justify-content: center;
+    max-width: 1200px;
 }
 
 #emulator {
@@ -26,26 +24,20 @@ body {
     padding: 20px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     text-align: center;
-    width: 100%;
     max-width: 600px;
     flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 15px;
 }
 
 h1 {
     color: #61afef;
     margin-top: 0;
-    font-size: 1.8em;
-    text-shadow: 0 0 5px rgba(97, 175, 239, 0.5);
 }
 
 h2 {
     color: #98c379;
     border-bottom: 1px solid #4b5263;
-    padding-bottom: 8px;
-    margin: 0 0 10px 0;
+    padding-bottom: 5px;
+    margin-top: 20px;
 }
 
 #screen-container {
@@ -54,10 +46,8 @@ h2 {
     height: 480px;
     margin: 0 auto;
     background-color: #000;
-    border: 5px solid #4b5263;
-    border-radius: 8px;
-    box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
-    overflow: hidden;
+    border: 3px solid #4b5263;
+    border-radius: 4px;
 }
 
 #screen {
@@ -75,13 +65,12 @@ h2 {
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.8);
+    background-color: rgba(0, 0, 0, 0.7);
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     transition: opacity 0.3s ease;
-    z-index: 10;
 }
 
 #rom-loader p {
@@ -94,36 +83,15 @@ h2 {
     pointer-events: none;
 }
 
-#toast {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background-color: #61afef;
-    color: #282c34;
-    padding: 10px 20px;
-    border-radius: 20px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-    z-index: 20;
-    font-weight: bold;
-    transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-#toast.hidden {
-    opacity: 0;
-    transform: translate(-50%, 10px);
-    pointer-events: none;
-}
-
 #controls {
-    margin-top: 10px;
+    margin-top: 20px;
 }
 
 .controls-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(2, 1fr);
     gap: 10px;
-    max-width: 400px;
+    max-width: 300px;
     margin: 10px auto 0;
 }
 
@@ -139,27 +107,21 @@ h2 {
 }
 
 #status {
-    margin-top: 10px;
+    margin-top: 15px;
     font-style: italic;
     color: #5c6370;
 }
 
 #ai-controls {
-    margin-top: 10px;
+    margin-top: 20px;
     background-color: #2c313a;
     padding: 15px;
-    border-radius: 8px;
-    border: 1px solid #4b5263;
+    border-radius: 4px;
 }
 
-#ai-controls h2, #ai-controls h3 {
+#ai-controls h2 {
     margin-top: 0;
-    margin-bottom: 10px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid #4b5263;
-}
-#ai-controls h3 {
-    color: #c678dd;
+    margin-bottom: 15px;
 }
 
 .ai-toggle {
@@ -167,7 +129,7 @@ h2 {
     justify-content: space-between;
     align-items: center;
     max-width: 150px;
-    margin: 0 auto 15px;
+    margin: 0 auto;
     font-size: 1.1em;
 }
 
@@ -235,12 +197,16 @@ input:checked + .slider:before {
 }
 
 #ai-status {
-    margin-top: 15px;
+    margin-top: 20px;
     text-align: left;
 }
 
-#ai-output-container {
-    position: relative;
+#ai-status h3 {
+    margin-top: 0;
+    color: #98c379;
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 10px;
 }
 
 #ai-output {
@@ -249,34 +215,12 @@ input:checked + .slider:before {
     border-radius: 4px;
     white-space: pre-wrap;
     word-wrap: break-word;
-    font-family: 'SF Mono', 'Courier New', Courier, monospace;
-    min-height: 80px;
-    max-height: 200px;
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100px;
+    max-height: 250px;
     overflow-y: auto;
     color: #abb2bf;
     border: 1px solid #4b5263;
-    transition: filter 0.2s;
-}
-
-#thinking-indicator {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 40px;
-    height: 40px;
-    border: 4px solid #4b5263;
-    border-top-color: #61afef;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    to { transform: translate(-50%,-50%) rotate(360deg); }
-}
-
-#thinking-indicator.hidden {
-    display: none;
 }
 
 #ai-history-log-container {
@@ -285,9 +229,7 @@ input:checked + .slider:before {
     border-radius: 8px;
     padding: 20px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    min-width: 300px;
-    width: 100%;
-    max-width: 600px;
+    max-width: 500px;
     height: 90vh;
     display: flex;
     flex-direction: column;
@@ -307,27 +249,13 @@ input:checked + .slider:before {
     flex-grow: 1;
     padding-right: 10px;
 }
-#history-placeholder {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100%;
-    color: #5c6370;
-    text-align: center;
-}
 
 .history-item {
     background-color: #2c313a;
     border: 1px solid #4b5263;
-    border-radius: 8px;
+    border-radius: 4px;
     padding: 15px;
     margin-bottom: 15px;
-    animation: fadeIn 0.5s ease;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
 }
 
 .history-item img {
@@ -342,10 +270,9 @@ input:checked + .slider:before {
 
 .history-item h4 {
     color: #98c379;
-    margin: 10px 0 5px 0;
+    margin: 0 0 5px 0;
     border-bottom: 1px solid #4b5263;
     padding-bottom: 5px;
-    font-size: 1.1em;
 }
 
 .history-item p {
@@ -356,29 +283,14 @@ input:checked + .slider:before {
     font-size: 0.9em;
 }
 
-.history-item ul {
-    list-style-type: '✓';
-    padding-left: 20px;
-    margin: 5px 0 10px 0;
-}
-
-.history-item li {
-    padding-left: 10px;
-    margin-bottom: 5px;
-    font-family: 'SF Mono', 'Courier New', Courier, monospace;
-    font-size: 0.9em;
-}
-
 #ai-manifest-container {
-    margin-top: 15px;
+    margin-top: 20px;
     text-align: left;
 }
 
 #ai-manifest-container h3 {
     margin: 0 0 10px 0;
-}
-#ai-manifest-container label {
-    cursor: text;
+    color: #98c379;
 }
 
 #ai-manifest {
@@ -389,13 +301,7 @@ input:checked + .slider:before {
     border-radius: 4px;
     color: #abb2bf;
     padding: 10px;
-    font-family: 'SF Mono', 'Courier New', Courier, monospace;
+    font-family: 'Courier New', Courier, monospace;
     resize: vertical;
     box-sizing: border-box;
-}
-
-#ai-manifest:focus {
-    outline: none;
-    border-color: #61afef;
-    box-shadow: 0 0 5px rgba(97, 175, 239, 0.5);
 }

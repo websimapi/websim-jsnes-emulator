@@ -3,22 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI-Powered NES Emulator</title>
+    <title>JSNES Emulator</title>
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
     <script src="/jsnes.min.js"></script>
 </head>
 <body>
     <div id="main-container">
         <div id="emulator">
-            <h1>AI-Powered NES Emulator</h1>
+            <h1>JSNES - NES Emulator</h1>
             <div id="screen-container">
                 <canvas id="screen" width="256" height="240"></canvas>
                 <div id="rom-loader">
                     <p>Select an NES ROM file (.nes)</p>
                     <input type="file" id="rom-file" accept=".nes">
                 </div>
-                 <div id="toast" class="hidden"></div>
             </div>
             <div id="controls">
                 <h2>Controls</h2>
@@ -41,15 +39,12 @@
                     </label>
                 </div>
                 <div id="ai-manifest-container">
-                    <label for="ai-manifest"><h3>AI Game Knowledge</h3></label>
-                    <textarea id="ai-manifest" placeholder="Help the AI play! E.g.,&#10;Objective: Rescue the princess.&#10;Controls: A to jump, B to shoot.&#10;Hint: Go right to find the castle."></textarea>
+                    <h3>AI Manifest</h3>
+                    <textarea id="ai-manifest" placeholder="Provide hints to the AI about the game, e.g., 'Objective: Rescue the princess. Controls: A to jump, B to shoot.'"></textarea>
                 </div>
-                <div id="ai-status">
+                <div id="ai-status" style="display: none;">
                     <h3>AI Status</h3>
-                    <div id="ai-output-container">
-                        <pre id="ai-output">AI is idle. Load a ROM and enable AI Mode.</pre>
-                        <div id="thinking-indicator" class="hidden"></div>
-                    </div>
+                    <pre id="ai-output">AI is warming up...</pre>
                 </div>
             </div>
     
@@ -62,9 +57,6 @@
             <h2>AI Thought History</h2>
             <div id="ai-history-log">
                 <!-- History items will be added here by JS -->
-                 <div id="history-placeholder">
-                    <p>The AI's thoughts will appear here once it starts playing.</p>
-                </div>
             </div>
         </div>
     </div>
