@@ -18,6 +18,8 @@ const aiStatusContainer = document.getElementById('ai-status');
 const aiOutput = document.getElementById('ai-output');
 const aiHistoryLog = document.getElementById('ai-history-log');
 const aiManifest = document.getElementById('ai-manifest');
+const aiSpeedSlider = document.getElementById('ai-speed-slider');
+const aiSpeedValue = document.getElementById('ai-speed-value');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -30,6 +32,8 @@ let animationFrameId = null;
 let isAiModeActive = false;
 let aiIsThinking = false;
 let aiConversationHistory = [];
+let aiThinkingInterval = 1000;
+
 const AI_BUTTON_MAP = {
     'UP': jsnes.Controller.BUTTON_UP,
     'DOWN': jsnes.Controller.BUTTON_DOWN,
@@ -181,7 +185,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
         aiIsThinking = false;
         // Schedule next AI action after a delay
         if (isAiModeActive) {
-            setTimeout(aiPerceptionAndAction, 1000); // Wait 1 second before next AI cycle
+            setTimeout(aiPerceptionAndAction, aiThinkingInterval);
         }
     }
 }
@@ -204,6 +208,11 @@ aiModeToggle.addEventListener('change', (e) => {
     } else {
         updateAiStatus('AI Mode Deactivated.');
     }
+});
+
+aiSpeedSlider.addEventListener('input', (e) => {
+    aiThinkingInterval = parseInt(e.target.value, 10);
+    aiSpeedValue.textContent = `${aiThinkingInterval} ms`;
 });
 
 // --- Timing ---

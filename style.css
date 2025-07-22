@@ -305,3 +305,25 @@ input:checked + .slider:before {
     resize: vertical;
     box-sizing: border-box;
 }
+
+#ai-speed-control-container {
+    margin-top: 20px;
+    text-align: left;
+}
+
+#ai-speed-control-container h3 {
+    margin: 0 0 10px 0;
+    color: #98c379;
+}
+
+#ai-speed-slider {
+    width: 100%;
+    cursor: pointer;
+}
+
+#ai-speed-value {
+    display: block;
+    text-align: center;
+    margin-top: 5px;
+    color: #e5c07b;
+}
