@@ -1,4 +1,8 @@
-import { NES } from 'jsnes';
+// Wait for jsnes to be loaded from the script tag
+if (typeof jsnes === 'undefined') {
+    throw new Error('jsnes not loaded!');
+}
+const { NES } = jsnes;
 
 const SCREEN_WIDTH = 256;
 const SCREEN_HEIGHT = 240;
@@ -150,4 +154,3 @@ romFile.addEventListener('change', (event) => {
     };
     reader.readAsBinaryString(file);
 });
-
