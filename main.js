@@ -20,8 +20,7 @@ const aiHistoryLog = document.getElementById('ai-history-log');
 const aiManifest = document.getElementById('ai-manifest');
 const aiSpeedSlider = document.getElementById('ai-speed-slider');
 const aiSpeedValue = document.getElementById('ai-speed-value');
-const aiKnowledgeBaseContainer = document.getElementById('ai-knowledge-base-container');
-const aiKnowledgeBaseOutput = document.getElementById('ai-knowledge-base-output');
+const aiMemoryMapOutput = document.getElementById('ai-memory-map-output');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -50,23 +49,69 @@ const AI_BUTTON_MAP = {
 
 const MAX_HISTORY_ITEMS = 10;
 
-function renderKnowledgeBase() {
-    if (Object.keys(aiKnowledgeBase).length === 0) {
-        aiKnowledgeBaseOutput.textContent = "The AI's long-term memory is currently empty. It will populate as it learns.";
+function createMemoryNode(key, value) {
+    const node = document.createElement('div');
+    node.className = 'memory-node';
+
+    const keyElement = document.createElement('div');
+    keyElement.className = 'memory-key';
+    keyElement.textContent = key;
+    node.appendChild(keyElement);
+
+    if (value !== null && typeof value === 'object') {
+        const childrenContainer = document.createElement('div');
+        childrenContainer.className = 'memory-children';
+        Object.entries(value).forEach(([childKey, childValue]) => {
+            childrenContainer.appendChild(createMemoryNode(childKey, childValue));
+        });
+        node.appendChild(childrenContainer);
+        keyElement.addEventListener('click', (e) => {
+            e.stopPropagation();
+            node.classList.toggle('open');
+        });
     } else {
-        aiKnowledgeBaseOutput.textContent = JSON.stringify(aiKnowledgeBase, null, 2);
+        const valueElement = document.createElement('div');
+        valueElement.className = 'memory-value';
+        const valueType = value === null ? 'null' : typeof value;
+        valueElement.classList.add(valueType);
+        valueElement.textContent = JSON.stringify(value);
+        node.appendChild(valueElement);
+    }
+    return node;
+}
+
+function renderKnowledgeBase() {
+    aiMemoryMapOutput.innerHTML = '';
+    if (Object.keys(aiKnowledgeBase).length === 0) {
+        aiMemoryMapOutput.textContent = "The AI's memory is empty. Activate AI mode to begin learning.";
+    } else {
+        Object.entries(aiKnowledgeBase).forEach(([key, value]) => {
+            const node = createMemoryNode(key, value);
+            aiMemoryMapOutput.appendChild(node);
+        });
     }
 }
 
 function updateKnowledgeBase(updates) {
     if (!updates || typeof updates !== 'object') return;
     
-    // Using a simple merge. A more sophisticated merge could be implemented if needed.
-    Object.assign(aiKnowledgeBase, updates);
-    
-    // A better approach for future: handle nested objects with deep merging.
-    // For now, this replaces top-level keys.
+    // Deep merge implementation
+    function deepMerge(target, source) {
+        for (const key in source) {
+            if (source.hasOwnProperty(key)) {
+                if (source[key] instanceof Object && key in target) {
+                    // Check if target[key] is also an object to merge into
+                    if (target[key] instanceof Object) {
+                       Object.assign(target[key], deepMerge(target[key], source[key]));
+                    }
+                }
+            }
+        }
+        Object.assign(target || {}, source);
+        return target;
+    }
 
+    aiKnowledgeBase = deepMerge(aiKnowledgeBase, updates);
     renderKnowledgeBase();
 }
 
@@ -90,12 +135,12 @@ function addHistoryEntry(imageUrl, gameState, observation, thought, actions, pro
     if (gameState && typeof gameState === 'object') {
         let hasState = false;
         for (const [key, value] of Object.entries(gameState)) {
-            if (value !== null && value !== undefined && value !== '') {
+            if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
                 hasState = true;
                 const stateItem = document.createElement('div');
                 const keySpan = document.createElement('span');
                 keySpan.textContent = key;
-                const valueText = document.createTextNode(value);
+                const valueText = document.createTextNode(Array.isArray(value) ? value.join(', ') || 'none' : value);
                 stateItem.appendChild(keySpan);
                 stateItem.appendChild(valueText);
                 gameStateGrid.appendChild(stateItem);
@@ -165,9 +210,6 @@ async function executeAiActions(actions) {
         const buttons = actionGroup.keys.map(key => AI_BUTTON_MAP[key]).filter(b => typeof b !== 'undefined');
         if (buttons.length === 0) continue;
         
-        // This update is now less important as the main status shows the JSON. Kept for quick feedback.
-        // updateAiStatus(`Executing: Press ${actionGroup.keys.join(' + ')} for ${actionGroup.duration}ms.`);
-
         // Press all buttons down
         for (const button of buttons) {
             nes.buttonDown(1, button);
@@ -198,9 +240,9 @@ async function aiPerceptionAndAction() {
     const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames, build a long-term strategy, decide on actions to progress, and build a persistent knowledge base about the game.
 
 **Workflow:**
-1.  **Analyze Game State:** Scrutinize the frame for UI elements. Extract structured data like score, lives, level, time, etc. into the \`gameState\` object.
-2.  **Observe:** Describe the current game situation.
-3.  **Update Knowledge Base:** THIS IS CRITICAL. Based on your observation, update your long-term memory (\`knowledgeBase\`). Are you on a world map? Store its layout. Found an item? Note its location. Recognized a level pattern? Describe it. Your goal is to build a detailed internal model of the game world over time. The \`knowledgeBaseUpdate\` object you provide will be merged into your main knowledge base.
+1.  **Analyze Game State:** Scrutinize the frame for UI elements. Extract structured data like score, lives, level, time, etc. into the \`gameState\` object. Pay close attention to player inventory, power-ups, and current status.
+2.  **Observe:** Describe the current game situation based on the visual information.
+3.  **Update Knowledge Base:** THIS IS CRITICAL. Based on your observation, update your long-term memory (\`knowledgeBase\`). Are you on a world map? Store its layout. Found an item? Note its location and effect. Recognized a level pattern? Describe it. Your goal is to build a detailed internal model of the game world over time. The \`knowledgeBaseUpdate\` object you provide will be deep-merged into your main knowledge base.
 4.  **Think:** Formulate a plan. Use your **current observation**, your **action history**, and your **long-term knowledge base** to make an informed decision. Compare current \`gameState\` to past states to see if your actions led to progress. If stuck, consult your knowledge base for alternative strategies or unexplored paths.
 5.  **Evaluate:** Assign a 'progress' score (1-10) to your *previous* action based on the change in game state. 1=setback (lost life), 5=no change, 10=major progress (beat level).
 6.  **Act:** Define a sequence of controller actions.
@@ -213,7 +255,7 @@ ${manifestText ? `**User-provided Manifest:**\n${manifestText}` : ''}
 
 Respond ONLY with a JSON object following this schema, with no other text:
 {
-  "gameState": { "level": "string|null", "world": "string|null", "lives": "number|null", "score": "number|null", "time": "number|null", "coins": "number|null", "health": "number|null", "status": "string|null" },
+  "gameState": { "level": "string|null", "world": "string|null", "lives": "number|null", "score": "number|null", "time": "number|null", "coins": "number|null", "health": "number|null", "powerup": "string|null", "inventory": ["string"], "status": "string|null" },
   "observation": "A brief description of the current scene.",
   "knowledgeBaseUpdate": { "any_key": "any_value" },
   "thought": "Your reasoning for the next actions, referencing gameState, observation, and your knowledgeBase.",
@@ -279,16 +321,15 @@ Respond ONLY with a JSON object following this schema, with no other text:
 
 aiModeToggle.addEventListener('change', (e) => {
     isAiModeActive = e.target.checked;
-    aiStatusContainer.style.display = isAiModeActive ? 'block' : 'none';
-    aiKnowledgeBaseContainer.style.display = isAiModeActive ? 'block' : 'none';
+    const aiControlElements = document.querySelectorAll('#ai-manifest-container, #ai-speed-control-container, #ai-status');
+    aiControlElements.forEach(el => el.style.display = isAiModeActive ? 'block' : 'none');
 
     if (isAiModeActive) {
         if (!nes) {
             updateAiStatus("Please load a ROM before activating AI mode.");
             e.target.checked = false;
             isAiModeActive = false;
-            aiStatusContainer.style.display = 'none';
-            aiKnowledgeBaseContainer.style.display = 'none';
+            aiControlElements.forEach(el => el.style.display = 'none');
             return;
         }
         updateAiStatus('AI Mode Activated. Starting perception loop...');
@@ -302,9 +343,30 @@ aiModeToggle.addEventListener('change', (e) => {
     }
 });
 
+// Hide AI controls initially
+document.querySelectorAll('#ai-manifest-container, #ai-speed-control-container, #ai-status').forEach(el => el.style.display = 'none');
+
 aiSpeedSlider.addEventListener('input', (e) => {
     aiThinkingInterval = parseInt(e.target.value, 10);
     aiSpeedValue.textContent = `${aiThinkingInterval} ms`;
+});
+
+// --- Tab Controls ---
+document.addEventListener('DOMContentLoaded', () => {
+    const tabLinks = document.querySelectorAll('.tab-link');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    tabLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            const tabId = link.getAttribute('data-tab');
+
+            tabLinks.forEach(l => l.classList.remove('active'));
+            tabContents.forEach(c => c.classList.remove('active'));
+
+            link.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        });
+    });
 });
 
 // --- Timing ---
@@ -412,7 +474,6 @@ function startEmulator(romData) {
     animationFrameId = requestAnimationFrame(main_loop);
 }
 
-
 // --- Controls ---
 const KEYMAP = {
     87: {p: 1, b: jsnes.Controller.BUTTON_UP},     // W
@@ -449,7 +510,6 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keyup', (e) => {
      if (!isAiModeActive) handleKey(e, false);
 });
-
 
 // --- ROM Loading ---
 romFile.addEventListener('change', (event) => {
