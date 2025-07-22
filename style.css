@@ -282,3 +282,26 @@ input:checked + .slider:before {
     word-wrap: break-word;
     font-size: 0.9em;
 }
+
+#ai-manifest-container {
+    margin-top: 20px;
+    text-align: left;
+}
+
+#ai-manifest-container h3 {
+    margin: 0 0 10px 0;
+    color: #98c379;
+}
+
+#ai-manifest {
+    width: 100%;
+    height: 100px;
+    background-color: #21252b;
+    border: 1px solid #4b5263;
+    border-radius: 4px;
+    color: #abb2bf;
+    padding: 10px;
+    font-family: 'Courier New', Courier, monospace;
+    resize: vertical;
+    box-sizing: border-box;
+}

@@ -17,6 +17,7 @@ const aiModeToggle = document.getElementById('ai-mode-toggle');
 const aiStatusContainer = document.getElementById('ai-status');
 const aiOutput = document.getElementById('ai-output');
 const aiHistoryLog = document.getElementById('ai-history-log');
+const aiManifest = document.getElementById('ai-manifest');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -110,12 +111,13 @@ async function aiPerceptionAndAction() {
     updateAiStatus('AI is observing...');
 
     const imageDataUrl = canvas.toDataURL('image/jpeg');
+    const manifestText = aiManifest.value;
 
     const systemPrompt = `You are an expert NES player AI. Your goal is to understand the game from a single frame and decide on the best sequence of actions to take to progress and "beat" the game.
 Analyze the provided image from the game.
 Based on the image and your memory of past actions, describe what you see, formulate a thought process, and then define a sequence of actions.
 The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
-
+${manifestText ? `The user has provided the following manifest/information to help you:\n${manifestText}` : ''}
 Respond ONLY with a JSON object following this schema, with no other text:
 {
   "observation": "A brief description of what is happening in the frame.",
