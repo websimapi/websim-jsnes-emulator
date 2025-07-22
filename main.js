@@ -47,7 +47,7 @@ const AI_BUTTON_MAP = {
 
 const MAX_HISTORY_ITEMS = 10;
 
-function addHistoryEntry(imageUrl, observation, thought) {
+function addHistoryEntry(imageUrl, observation, thought, actions, progress) {
     const historyItem = document.createElement('div');
     historyItem.className = 'history-item';
 
@@ -56,7 +56,7 @@ function addHistoryEntry(imageUrl, observation, thought) {
     historyItem.appendChild(img);
 
     const observationHeader = document.createElement('h4');
-    observationHeader.textContent = 'Observation';
+    observationHeader.textContent = `Observation (Progress: ${progress}/10)`;
     historyItem.appendChild(observationHeader);
 
     const observationText = document.createElement('p');
@@ -70,6 +70,15 @@ function addHistoryEntry(imageUrl, observation, thought) {
     const thoughtText = document.createElement('p');
     thoughtText.textContent = thought;
     historyItem.appendChild(thoughtText);
+
+    const actionsHeader = document.createElement('h4');
+    actionsHeader.textContent = 'Actions Taken';
+    historyItem.appendChild(actionsHeader);
+    
+    const actionsText = document.createElement('p');
+    const actionsString = actions.map(a => `${a.keys.join(' + ')} for ${a.duration}ms`).join(', ');
+    actionsText.textContent = actionsString || "No action taken.";
+    historyItem.appendChild(actionsText);
 
     aiHistoryLog.prepend(historyItem);
 
@@ -95,15 +104,29 @@ function updateAiStatus(text, isJson = false) {
 async function executeAiActions(actions) {
     if (!actions || !Array.isArray(actions)) return;
 
-    for (const action of actions) {
-        const button = AI_BUTTON_MAP[action.key];
-        if (typeof button !== 'undefined') {
-            updateAiStatus(`Executing: Press ${action.key} for ${action.duration}ms. Thought: ${action.thought || ''}`);
+    for (const actionGroup of actions) {
+        if (!actionGroup.keys || !Array.isArray(actionGroup.keys) || !actionGroup.duration) continue;
+
+        const buttons = actionGroup.keys.map(key => AI_BUTTON_MAP[key]).filter(b => typeof b !== 'undefined');
+        if (buttons.length === 0) continue;
+        
+        const keyStr = actionGroup.keys.join(' + ');
+        updateAiStatus(`Executing: Press ${keyStr} for ${actionGroup.duration}ms. Thought: ${actionGroup.thought || ''}`);
+
+        // Press all buttons down
+        for (const button of buttons) {
             nes.buttonDown(1, button);
-            await new Promise(resolve => setTimeout(resolve, action.duration));
+        }
+
+        // Wait for duration
+        await new Promise(resolve => setTimeout(resolve, actionGroup.duration));
+
+        // Release all buttons
+        for (const button of buttons) {
             nes.buttonUp(1, button);
         }
-        // Give a small pause between actions
+        
+        // Give a small pause between action groups
         await new Promise(resolve => setTimeout(resolve, 50));
     }
 }
@@ -117,25 +140,30 @@ async function aiPerceptionAndAction() {
     const imageDataUrl = canvas.toDataURL('image/jpeg');
     const manifestText = aiManifest.value;
 
-    const systemPrompt = `You are an expert NES player AI. Your goal is to understand the game from a single frame and decide on the best sequence of actions to take to progress and "beat" the game.
-Analyze the provided image from the game. Based on the image and your memory of past actions, describe what you see, formulate a thought process, and then define a sequence of actions.
+    const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames and decide on actions to progress.
 
-**Advanced Gaming Strategy:**
-- **Game State Recognition:** First, identify the current game state. Is it a title screen, a menu, a map, gameplay, a cutscene, or a "Game Over" screen? Your actions should be tailored to the state.
-- **Menu/Map Navigation:** If you detect a menu, map, or selection screen, your primary goal is to navigate it to start or resume gameplay. Use UP, DOWN, LEFT, RIGHT to navigate, and START or A to confirm a selection. If one doesn't work, try the other.
-- **Getting Unstuck:** If you find yourself in the same situation for several frames (e.g., stuck on a screen, not moving), you might be in a menu or paused. Try pressing START or SELECT to exit. Sometimes, a combination of actions is needed.
-- **Complex Actions:** Don't just press single buttons. Some situations require combos, like holding RIGHT while pressing A to run and jump. Your 'actions' array can include multiple button presses. However, keep actions short and targeted.
-- **Learning from History:** Review your conversation history. If your previous actions didn't lead to progress, analyze why and change your strategy. Don't repeat failing actions.
+**Analysis & Action Workflow:**
+1.  **Observe:** Describe the current game frame. Identify the game state (title screen, menu, gameplay, etc.).
+2.  **Think:** Formulate a plan. Reference your action history. Did previous actions lead to progress? If you are stuck, change your strategy. Don't repeat actions with low progress scores.
+3.  **Act:** Define a sequence of actions. You can press multiple buttons at once for complex moves.
+4.  **Evaluate:** After analyzing the new frame, assign a 'progress' score (1-10) to your *previous* action. 1 means no progress or got stuck; 10 means significant progress (e.g., passed a level, beat a boss). This score is crucial for learning.
+
+**Action Format:**
+Your actions must be an array of objects. Each object can contain multiple keys to be pressed simultaneously.
+-   `keys`: An array of strings (e.g., ["RIGHT", "A"] for a running jump).
+-   `duration`: How long to hold the keys (in milliseconds). 100ms is a quick tap, 500ms is a hold.
+-   `thought`: A brief justification for this specific action.
 
 The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
 ${manifestText ? `The user has provided the following manifest/information to help you:\n${manifestText}` : ''}
 
 Respond ONLY with a JSON object following this schema, with no other text:
 {
-  "observation": "A brief description of what is happening in the frame, including the likely game state (e.g., 'Title Screen', 'In-game Level', 'Map Screen').",
-  "thought": "Your reasoning for the next actions. Justify why you've chosen these actions based on the observation, game state, and your goal to progress.",
+  "observation": "A brief description of what is happening in the frame and the current game state.",
+  "thought": "Your overall reasoning for the next set of actions, considering past progress.",
+  "progress": "number (1-10) - How much progress did your LAST set of actions make? Be critical. If it's the first frame, set this to 5.",
   "actions": [
-    { "key": "string (e.g., 'RIGHT', 'A')", "duration": "number (in milliseconds, e.g., 100 for a quick tap, 500 for a hold)" }
+    { "keys": ["string"], "duration": "number", "thought": "string" }
   ]
 }`;
 
@@ -143,7 +171,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
         role: "user",
         content: [{
             type: "text",
-            text: `Here is the current game frame. Your last actions and observations are in the history. What's your next move?`
+            text: `Here is the current game frame. Your last actions and observations are in the history. What's your next move? Remember to evaluate the progress of your last move.`
         }, {
             type: "image_url",
             image_url: {
@@ -153,7 +181,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
     };
 
     // Keep history from getting too large
-    aiConversationHistory = aiConversationHistory.slice(-4); 
+    aiConversationHistory = aiConversationHistory.slice(-6); // 3 pairs of user/assistant messages
     
     try {
         updateAiStatus('AI is thinking...');
@@ -170,7 +198,7 @@ Respond ONLY with a JSON object following this schema, with no other text:
         const result = JSON.parse(responseText);
         
         // Add to history log on the right panel
-        addHistoryEntry(imageDataUrl, result.observation, result.thought);
+        addHistoryEntry(imageDataUrl, result.observation, result.thought, result.actions, result.progress);
 
         // Add new messages to history for context
         aiConversationHistory.push(userMessage);
