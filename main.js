@@ -21,6 +21,12 @@ let framebuffer_u32 = new Uint32Array(imageData.data.buffer);
 let nes = null;
 let animationFrameId = null;
 
+// --- Timing ---
+const NTSC_FRAMERATE = 60.0988;
+const FRAME_TIME = 1000 / NTSC_FRAMERATE;
+let lastFrameTime = 0;
+let accumulator = 0;
+
 // --- Audio ---
 const AUDIO_BUFFERING = 512;
 const SAMPLE_COUNT = 4 * 1024;
@@ -36,15 +42,11 @@ function audio_remain() {
 }
 
 function audio_callback(event) {
-    if (!nes || animationFrameId === null) return;
+    if (!nes) return;
 
     const dst_l = event.outputBuffer.getChannelData(0);
     const dst_r = event.outputBuffer.getChannelData(1);
     const len = dst_l.length;
-
-    if (audio_remain() < AUDIO_BUFFERING) {
-        nes.frame();
-    }
 
     const remain = audio_remain();
     const samples_to_process = Math.min(len, remain);
@@ -75,8 +77,23 @@ function onFrame(frameBuffer) {
     canvasContext.putImageData(imageData, 0, 0);
 }
 
-function main_loop() {
-    nes.frame();
+function main_loop(timestamp) {
+    if (!nes) {
+        return;
+    }
+
+    if (lastFrameTime === 0) {
+        lastFrameTime = timestamp;
+    }
+
+    accumulator += timestamp - lastFrameTime;
+    lastFrameTime = timestamp;
+
+    while (accumulator >= FRAME_TIME) {
+        nes.frame();
+        accumulator -= FRAME_TIME;
+    }
+
     animationFrameId = requestAnimationFrame(main_loop);
 }
 
@@ -103,6 +120,9 @@ function startEmulator(romData) {
     });
 
     nes.loadROM(romData);
+    
+    lastFrameTime = 0;
+    accumulator = 0;
     animationFrameId = requestAnimationFrame(main_loop);
 }
 
