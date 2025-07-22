@@ -13,6 +13,9 @@ const canvasContext = canvas.getContext('2d', { willReadFrequently: true });
 const romFile = document.getElementById('rom-file');
 const romLoader = document.getElementById('rom-loader');
 const statusDiv = document.getElementById('status');
+const aiModeToggle = document.getElementById('ai-mode-toggle');
+const aiStatusContainer = document.getElementById('ai-status');
+const aiOutput = document.getElementById('ai-output');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -20,6 +23,139 @@ let framebuffer_u32 = new Uint32Array(imageData.data.buffer);
 
 let nes = null;
 let animationFrameId = null;
+
+// --- AI Player ---
+let isAiModeActive = false;
+let aiIsThinking = false;
+let aiConversationHistory = [];
+const AI_BUTTON_MAP = {
+    'UP': jsnes.Controller.BUTTON_UP,
+    'DOWN': jsnes.Controller.BUTTON_DOWN,
+    'LEFT': jsnes.Controller.BUTTON_LEFT,
+    'RIGHT': jsnes.Controller.BUTTON_RIGHT,
+    'A': jsnes.Controller.BUTTON_A,
+    'B': jsnes.Controller.BUTTON_B,
+    'START': jsnes.Controller.BUTTON_START,
+    'SELECT': jsnes.Controller.BUTTON_SELECT
+};
+
+function updateAiStatus(text, isJson = false) {
+    if (isJson) {
+        try {
+            const jsonObj = JSON.parse(text);
+            aiOutput.textContent = JSON.stringify(jsonObj, null, 2);
+        } catch (e) {
+            aiOutput.textContent = text;
+        }
+    } else {
+        aiOutput.textContent = text;
+    }
+}
+
+async function executeAiActions(actions) {
+    if (!actions || !Array.isArray(actions)) return;
+
+    for (const action of actions) {
+        const button = AI_BUTTON_MAP[action.key];
+        if (typeof button !== 'undefined') {
+            updateAiStatus(`Executing: Press ${action.key} for ${action.duration}ms`);
+            nes.buttonDown(1, button);
+            await new Promise(resolve => setTimeout(resolve, action.duration));
+            nes.buttonUp(1, button);
+        }
+        // Give a small pause between actions
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+}
+
+async function aiPerceptionAndAction() {
+    if (!isAiModeActive || aiIsThinking || !nes) return;
+
+    aiIsThinking = true;
+    updateAiStatus('AI is observing...');
+
+    const imageDataUrl = canvas.toDataURL('image/jpeg');
+
+    const systemPrompt = `You are an expert NES player AI. Your goal is to understand the game from a single frame and decide on the best sequence of actions to take to progress and "beat" the game.
+Analyze the provided image from the game.
+Based on the image and your memory of past actions, describe what you see, formulate a thought process, and then define a sequence of actions.
+The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
+
+Respond ONLY with a JSON object following this schema, with no other text:
+{
+  "observation": "A brief description of what is happening in the frame.",
+  "thought": "Your reasoning for the next actions based on the observation and past context.",
+  "actions": [
+    { "key": "string (e.g., 'RIGHT', 'A')", "duration": "number (in milliseconds)" }
+  ]
+}`;
+
+    const userMessage = {
+        role: "user",
+        content: [{
+            type: "text",
+            text: `Here is the current game frame. Your last actions and observations are in the history. What's your next move?`
+        }, {
+            type: "image_url",
+            image_url: {
+                url: imageDataUrl
+            },
+        }, ],
+    };
+
+    // Keep history from getting too large
+    aiConversationHistory = aiConversationHistory.slice(-4); 
+    
+    try {
+        updateAiStatus('AI is thinking...');
+        const completion = await websim.chat.completions.create({
+            messages: [{
+                role: "system",
+                content: systemPrompt
+            }, ...aiConversationHistory, userMessage],
+            json: true,
+        });
+
+        const responseText = completion.content;
+        updateAiStatus(responseText, true);
+        const result = JSON.parse(responseText);
+        
+        // Add new messages to history for context
+        aiConversationHistory.push(userMessage);
+        aiConversationHistory.push(completion);
+
+        await executeAiActions(result.actions);
+
+    } catch (error) {
+        console.error("AI Error:", error);
+        updateAiStatus(`An error occurred: ${error.message}`);
+    } finally {
+        aiIsThinking = false;
+        // Schedule next AI action after a delay
+        if (isAiModeActive) {
+            setTimeout(aiPerceptionAndAction, 1000); // Wait 1 second before next AI cycle
+        }
+    }
+}
+
+aiModeToggle.addEventListener('change', (e) => {
+    isAiModeActive = e.target.checked;
+    aiStatusContainer.style.display = isAiModeActive ? 'block' : 'none';
+    if (isAiModeActive) {
+        if (!nes) {
+            updateAiStatus("Please load a ROM before activating AI mode.");
+            e.target.checked = false;
+            isAiModeActive = false;
+            aiStatusContainer.style.display = 'none';
+            return;
+        }
+        updateAiStatus('AI Mode Activated. Starting perception loop...');
+        aiConversationHistory = []; // Reset history
+        aiPerceptionAndAction();
+    } else {
+        updateAiStatus('AI Mode Deactivated.');
+    }
+});
 
 // --- Timing ---
 const NTSC_FRAMERATE = 60.0988;
@@ -157,8 +293,12 @@ function handleKey(e, isDown) {
     }
 }
 
-document.addEventListener('keydown', (e) => handleKey(e, true));
-document.addEventListener('keyup', (e) => handleKey(e, false));
+document.addEventListener('keydown', (e) => {
+    if (!isAiModeActive) handleKey(e, true);
+});
+document.addEventListener('keyup', (e) => {
+     if (!isAiModeActive) handleKey(e, false);
+});
 
 
 // --- ROM Loading ---

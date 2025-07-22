@@ -27,6 +27,22 @@
                 <div><span>D-Pad</span>: Arrow Keys or WASD</div>
             </div>
         </div>
+
+        <div id="ai-controls">
+            <h2>AI Player</h2>
+            <div class="ai-toggle">
+                <span>AI Mode</span>
+                <label class="switch">
+                    <input type="checkbox" id="ai-mode-toggle">
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div id="ai-status" style="display: none;">
+                <h3>AI Status</h3>
+                <pre id="ai-output">AI is warming up...</pre>
+            </div>
+        </div>
+
         <div id="status">
             <p>Please load a ROM to start.</p>
         </div>
