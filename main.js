@@ -20,6 +20,8 @@ const aiHistoryLog = document.getElementById('ai-history-log');
 const aiManifest = document.getElementById('ai-manifest');
 const aiSpeedSlider = document.getElementById('ai-speed-slider');
 const aiSpeedValue = document.getElementById('ai-speed-value');
+const aiKnowledgeBaseContainer = document.getElementById('ai-knowledge-base-container');
+const aiKnowledgeBaseOutput = document.getElementById('ai-knowledge-base-output');
 
 let imageData = canvasContext.getImageData(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
 let framebuffer_u8 = new Uint8ClampedArray(imageData.data.buffer);
@@ -33,6 +35,7 @@ let isAiModeActive = false;
 let aiIsThinking = false;
 let aiConversationHistory = [];
 let aiThinkingInterval = 1000;
+let aiKnowledgeBase = {};
 
 const AI_BUTTON_MAP = {
     'UP': jsnes.Controller.BUTTON_UP,
@@ -46,6 +49,26 @@ const AI_BUTTON_MAP = {
 };
 
 const MAX_HISTORY_ITEMS = 10;
+
+function renderKnowledgeBase() {
+    if (Object.keys(aiKnowledgeBase).length === 0) {
+        aiKnowledgeBaseOutput.textContent = "The AI's long-term memory is currently empty. It will populate as it learns.";
+    } else {
+        aiKnowledgeBaseOutput.textContent = JSON.stringify(aiKnowledgeBase, null, 2);
+    }
+}
+
+function updateKnowledgeBase(updates) {
+    if (!updates || typeof updates !== 'object') return;
+    
+    // Using a simple merge. A more sophisticated merge could be implemented if needed.
+    Object.assign(aiKnowledgeBase, updates);
+    
+    // A better approach for future: handle nested objects with deep merging.
+    // For now, this replaces top-level keys.
+
+    renderKnowledgeBase();
+}
 
 function addHistoryEntry(imageUrl, gameState, observation, thought, actions, progress) {
     const historyItem = document.createElement('div');
@@ -142,8 +165,8 @@ async function executeAiActions(actions) {
         const buttons = actionGroup.keys.map(key => AI_BUTTON_MAP[key]).filter(b => typeof b !== 'undefined');
         if (buttons.length === 0) continue;
         
-        const keyStr = actionGroup.keys.join(' + ');
-        updateAiStatus(`Executing: Press ${keyStr} for ${actionGroup.duration}ms. Thought: ${actionGroup.thought || ''}`);
+        // This update is now less important as the main status shows the JSON. Kept for quick feedback.
+        // updateAiStatus(`Executing: Press ${actionGroup.keys.join(' + ')} for ${actionGroup.duration}ms.`);
 
         // Press all buttons down
         for (const button of buttons) {
@@ -172,49 +195,37 @@ async function aiPerceptionAndAction() {
     const imageDataUrl = canvas.toDataURL('image/jpeg');
     const manifestText = aiManifest.value;
 
-    const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames, build a long-term strategy, and decide on actions to progress.
+    const systemPrompt = `You are an expert NES player AI. Your goal is to analyze game frames, build a long-term strategy, decide on actions to progress, and build a persistent knowledge base about the game.
 
-**Analysis & Action Workflow:**
-1.  **Analyze Game State:** Scrutinize the frame for key UI elements. Extract structured data like lives, score, level/world, time, etc. Populate the \`gameState\` object. This is critical for strategic decisions.
-2.  **Observe:** Briefly describe the current game situation (e.g., "Mario is facing a Goomba").
-3.  **Think:** Formulate a plan. CRUCIALLY, compare the current \`gameState\` to the state from previous frames (in your history). Did your last action lead to progress (score up, level change) or a setback (lives down)? Use this to build effective strategies and avoid repeating mistakes. If stuck, change your strategy.
-4.  **Evaluate:** Assign a 'progress' score (1-10) to your *previous* action based on the change in game state. 1 means a setback (lost a life); 5 means no change; 10 means significant progress (passed a level). This score is crucial for learning.
-5.  **Act:** Define a sequence of actions. You can press multiple buttons at once for complex moves.
+**Workflow:**
+1.  **Analyze Game State:** Scrutinize the frame for UI elements. Extract structured data like score, lives, level, time, etc. into the \`gameState\` object.
+2.  **Observe:** Describe the current game situation.
+3.  **Update Knowledge Base:** THIS IS CRITICAL. Based on your observation, update your long-term memory (\`knowledgeBase\`). Are you on a world map? Store its layout. Found an item? Note its location. Recognized a level pattern? Describe it. Your goal is to build a detailed internal model of the game world over time. The \`knowledgeBaseUpdate\` object you provide will be merged into your main knowledge base.
+4.  **Think:** Formulate a plan. Use your **current observation**, your **action history**, and your **long-term knowledge base** to make an informed decision. Compare current \`gameState\` to past states to see if your actions led to progress. If stuck, consult your knowledge base for alternative strategies or unexplored paths.
+5.  **Evaluate:** Assign a 'progress' score (1-10) to your *previous* action based on the change in game state. 1=setback (lost life), 5=no change, 10=major progress (beat level).
+6.  **Act:** Define a sequence of controller actions.
 
-**Action Format:**
-Your actions must be an array of objects.
--   \`keys\`: An array of strings (e.g., ["RIGHT", "A"] for a running jump).
--   \`duration\`: How long to hold the keys (in milliseconds). 100ms is a quick tap, 500ms is a hold.
--   \`thought\`: A brief justification for this specific action.
+**Your Current Knowledge Base:**
+${JSON.stringify(aiKnowledgeBase, null, 2)}
 
 The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
-${manifestText ? `The user has provided the following manifest/information to help you:\n${manifestText}` : ''}
+${manifestText ? `**User-provided Manifest:**\n${manifestText}` : ''}
 
 Respond ONLY with a JSON object following this schema, with no other text:
 {
-  "gameState": {
-    "level": "string | null",
-    "world": "string | null",
-    "lives": "number | null",
-    "score": "number | null",
-    "time": "number | null",
-    "coins": "number | null",
-    "health": "number | null",
-    "status": "string | null"
-  },
-  "observation": "A brief description of the character, enemies, and immediate environment.",
-  "thought": "Your reasoning for the next set of actions, comparing current and past 'gameState' to build a strategy.",
+  "gameState": { "level": "string|null", "world": "string|null", "lives": "number|null", "score": "number|null", "time": "number|null", "coins": "number|null", "health": "number|null", "status": "string|null" },
+  "observation": "A brief description of the current scene.",
+  "knowledgeBaseUpdate": { "any_key": "any_value" },
+  "thought": "Your reasoning for the next actions, referencing gameState, observation, and your knowledgeBase.",
   "progress": 1,
-  "actions": [
-    { "keys": ["string"], "duration": 100, "thought": "string" }
-  ]
+  "actions": [ { "keys": ["string"], "duration": 100, "thought": "Brief reason for this specific key press." } ]
 }`;
 
     const userMessage = {
         role: "user",
         content: [{
             type: "text",
-            text: `Here is the current game frame. Your last actions and observations are in the history. What's your next move? Remember to evaluate the progress of your last move.`
+            text: `Analyze the current game frame. Your last actions and observations are in the history. Update your knowledge base and decide your next move.`
         }, {
             type: "image_url",
             image_url: {
@@ -243,6 +254,11 @@ Respond ONLY with a JSON object following this schema, with no other text:
         // Add to history log on the right panel
         addHistoryEntry(imageDataUrl, result.gameState, result.observation, result.thought, result.actions, result.progress);
 
+        // Update the knowledge base
+        if (result.knowledgeBaseUpdate) {
+            updateKnowledgeBase(result.knowledgeBaseUpdate);
+        }
+
         // Add new messages to history for context
         aiConversationHistory.push(userMessage);
         aiConversationHistory.push(completion);
@@ -264,16 +280,21 @@ Respond ONLY with a JSON object following this schema, with no other text:
 aiModeToggle.addEventListener('change', (e) => {
     isAiModeActive = e.target.checked;
     aiStatusContainer.style.display = isAiModeActive ? 'block' : 'none';
+    aiKnowledgeBaseContainer.style.display = isAiModeActive ? 'block' : 'none';
+
     if (isAiModeActive) {
         if (!nes) {
             updateAiStatus("Please load a ROM before activating AI mode.");
             e.target.checked = false;
             isAiModeActive = false;
             aiStatusContainer.style.display = 'none';
+            aiKnowledgeBaseContainer.style.display = 'none';
             return;
         }
         updateAiStatus('AI Mode Activated. Starting perception loop...');
         aiConversationHistory = []; // Reset history
+        aiKnowledgeBase = {}; // Reset knowledge base
+        renderKnowledgeBase();
         aiHistoryLog.innerHTML = ''; // Clear history panel
         aiPerceptionAndAction();
     } else {

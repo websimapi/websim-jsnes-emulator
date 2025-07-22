@@ -223,6 +223,30 @@ input:checked + .slider:before {
     border: 1px solid #4b5263;
 }
 
+#ai-knowledge-base-container {
+    margin-top: 20px;
+    text-align: left;
+}
+
+#ai-knowledge-base-container h3 {
+    margin: 0 0 10px 0;
+    color: #98c379;
+}
+
+#ai-knowledge-base-output {
+    background-color: #21252b;
+    padding: 10px;
+    border-radius: 4px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100px;
+    max-height: 300px;
+    overflow-y: auto;
+    color: #abb2bf;
+    border: 1px solid #4b5263;
+}
+
 #ai-history-log-container {
     flex: 1;
     background-color: #353a44;
