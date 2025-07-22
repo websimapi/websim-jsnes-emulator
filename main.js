@@ -2,7 +2,7 @@
 if (typeof jsnes === 'undefined') {
     throw new Error('jsnes not loaded!');
 }
-const { NES } = jsnes;
+const NES = jsnes.NES;
 
 const SCREEN_WIDTH = 256;
 const SCREEN_HEIGHT = 240;
@@ -109,22 +109,22 @@ function startEmulator(romData) {
 
 // --- Controls ---
 const KEYMAP = {
-    87: {p: 1, b: NES.Controller.BUTTON_UP},     // W
-    83: {p: 1, b: NES.Controller.BUTTON_DOWN},   // S
-    65: {p: 1, b: NES.Controller.BUTTON_LEFT},   // A
-    68: {p: 1, b: NES.Controller.BUTTON_RIGHT},  // D
-    38: {p: 1, b: NES.Controller.BUTTON_UP},     // Up
-    40: {p: 1, b: NES.Controller.BUTTON_DOWN},   // Down
-    37: {p: 1, b: NES.Controller.BUTTON_LEFT},   // Left
-    39: {p: 1, b: NES.Controller.BUTTON_RIGHT},  // Right
-    75: {p: 1, b: NES.Controller.BUTTON_A},      // K
-    74: {p: 1, b: NES.Controller.BUTTON_B},      // J
-    13: {p: 1, b: NES.Controller.BUTTON_START},  // Enter
-    16: {p: 1, b: NES.Controller.BUTTON_SELECT}, // Shift
+    87: {p: 1, b: jsnes.Controller.BUTTON_UP},     // W
+    83: {p: 1, b: jsnes.Controller.BUTTON_DOWN},   // S
+    65: {p: 1, b: jsnes.Controller.BUTTON_LEFT},   // A
+    68: {p: 1, b: jsnes.Controller.BUTTON_RIGHT},  // D
+    38: {p: 1, b: jsnes.Controller.BUTTON_UP},     // Up
+    40: {p: 1, b: jsnes.Controller.BUTTON_DOWN},   // Down
+    37: {p: 1, b: jsnes.Controller.BUTTON_LEFT},   // Left
+    39: {p: 1, b: jsnes.Controller.BUTTON_RIGHT},  // Right
+    75: {p: 1, b: jsnes.Controller.BUTTON_A},      // K
+    74: {p: 1, b: jsnes.Controller.BUTTON_B},      // J
+    13: {p: 1, b: jsnes.Controller.BUTTON_START},  // Enter
+    16: {p: 1, b: jsnes.Controller.BUTTON_SELECT}, // Shift
 };
 
 function handleKey(e, isDown) {
-    if (KEYMAP[e.keyCode]) {
+    if (KEYMAP.hasOwnProperty(e.keyCode)) {
         const {p, b} = KEYMAP[e.keyCode];
         if (nes) {
             nes.buttonEvent(p, b, isDown);
