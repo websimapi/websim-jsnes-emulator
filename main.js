@@ -150,9 +150,9 @@ async function aiPerceptionAndAction() {
 
 **Action Format:**
 Your actions must be an array of objects. Each object can contain multiple keys to be pressed simultaneously.
--   `keys`: An array of strings (e.g., ["RIGHT", "A"] for a running jump).
--   `duration`: How long to hold the keys (in milliseconds). 100ms is a quick tap, 500ms is a hold.
--   `thought`: A brief justification for this specific action.
+-   \`keys\`: An array of strings (e.g., ["RIGHT", "A"] for a running jump).
+-   \`duration\`: How long to hold the keys (in milliseconds). 100ms is a quick tap, 500ms is a hold.
+-   \`thought\`: A brief justification for this specific action.
 
 The available keys are: ${Object.keys(AI_BUTTON_MAP).join(', ')}.
 ${manifestText ? `The user has provided the following manifest/information to help you:\n${manifestText}` : ''}
@@ -161,9 +161,9 @@ Respond ONLY with a JSON object following this schema, with no other text:
 {
   "observation": "A brief description of what is happening in the frame and the current game state.",
   "thought": "Your overall reasoning for the next set of actions, considering past progress.",
-  "progress": "number (1-10) - How much progress did your LAST set of actions make? Be critical. If it's the first frame, set this to 5.",
+  "progress": 1,
   "actions": [
-    { "keys": ["string"], "duration": "number", "thought": "string" }
+    { "keys": ["string"], "duration": 100, "thought": "string" }
   ]
 }`;
 
